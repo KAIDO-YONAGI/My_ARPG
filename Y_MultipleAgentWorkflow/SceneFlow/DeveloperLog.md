@@ -7,6 +7,10 @@
 Record completed task evidence, affected files/resources, validation, conclusions, and
 maintenance count changes here.
 
+## 2026-11-25 首次加载不再空等过渡时长
+
+`SceneChanger.UnloadCurrentScenes` 增加 `targetFade` 参数：卸载段结束后只在本次请求带过渡时用 `WaitForSecondsRealtime` 补足 `fadeDuration`，无过渡的请求直接进入 `LoadScenesRoutine`。首次加载由 `SceneChanger.Start` 以 `isToFade = false` 发起，菜单场景加载前不再空等约 1 秒。证据：`SceneChanger` 的 `ChangeScenesRoutine`、`UnloadCurrentScenes`，常驻场景 `SceneChanger` 的 `fadeDuration` 取值；编辑器重编译后从 `Library/ScriptAssemblies/Assembly-CSharp.dll` 反射得到 `UnloadCurrentScenes(Boolean targetFade)`。同步按当前工作区更新 `SceneFlow_Guide.md`：§2.3 改写卸载等待条件与加载段描述，§2.6 删去代码中已不存在的 `objectsToUnableWhileMenuOrReset`。维护计数 3/5 → 4/5。
+
 ## 2026-11-02 音频常驻层与启动链路
 
 `InitialScene` 的 `persistentScenes` 改为引用新增 `PersistentScene.asset`，先登记并加载常驻层，再由常驻层 `SceneChanger.Start` 打开菜单。音频管理器位于常驻层 GlobalManagers，接收现有场景完成事件播放加载音效。证据为两个场景文件、常驻场景 SO 与 `AudioPlayerManager`；未进入 Play 模式或运行测试。维护计数 2/5 → 3/5。

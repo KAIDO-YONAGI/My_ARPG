@@ -4,7 +4,9 @@
 
 ## 环境与启动
 
-- 编辑器版本：Unity 2022.3.62f3c1，版本来源见 [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt)。
+[WebGL 版在线试玩](https://www.yonagi.world/games/arpg/)：在浏览器中直接运行，不需要本地环境。
+
+- 编辑器版本：Unity 2022.3.62f3，版本来源见 [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt)。
 - 主要依赖：Unity 2D、Input System、Cinemachine、TextMesh Pro、Newtonsoft.Json，完整清单见 [manifest.json](../Packages/manifest.json)。
 - 本地工具依赖：包清单中的 `com.coplaydev.unity-mcp` 使用仓库外的 `file:` 路径，打开工程前需让该路径对应本机可用的包目录。依赖与工程配置说明见 [项目配置指南](../Y_MultipleAgentWorkflow/Build/ProjectConfig_Guide.md)。
 

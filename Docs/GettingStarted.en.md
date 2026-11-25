@@ -4,7 +4,9 @@
 
 ## Requirements and Launch
 
-- Editor: Unity 2022.3.62f3c1. See [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt).
+[WebGL demo](https://www.yonagi.world/games/arpg/): runs in the browser without a local setup.
+
+- Editor: Unity 2022.3.62f3. See [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt).
 - Main dependencies: Unity 2D, Input System, Cinemachine, TextMesh Pro and Newtonsoft.Json. See [manifest.json](../Packages/manifest.json) for the full list.
 - Local tooling dependency: `com.coplaydev.unity-mcp` uses a `file:` path outside the repository. Ensure that path resolves to a package directory on your machine before opening the project. See the [project configuration guide](../Y_MultipleAgentWorkflow/Build/ProjectConfig_Guide.md), in Chinese.
 

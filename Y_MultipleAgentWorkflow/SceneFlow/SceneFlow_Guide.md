@@ -2,7 +2,7 @@
 
 文档 ID：`SCENE-FLOW-GUIDE`
 状态：`Active`
-最后更新：`2026-11-02`
+最后更新：`2026-11-25`
 ## 维护规则
 
 本文件对应的实现、约束或规则发生变化时，按已核验事实更新相关章节，证据记录在[开发日志](DeveloperLog.md)。修改小标题时同步文档内目录；计数与维护周期遵循[工作流维护规则](../Workflow/Workflow_Guide.md#维护规则)。
@@ -70,9 +70,9 @@
 
 ### 2.3 组语义与加载顺序
 
-- `OnLoadRequestEvent` 完成输入与时间控制、触发过渡动画后，启动总协程 `ChangeScenesRoutine`。总协程先等待 `UnloadCurrentScenes()` 整段结束，再等待 `LoadScenesRoutine(...)`，卸载与加载的先后关系由这两个等待点统一管理。
-- 卸载段按倒序遍历 `currentScenes`，逐一等待 `UnloadSceneAsync`，保留注册的常驻场景。遍历结束后执行 `WaitForSecondsRealtime`，再清空当前场景组记录；过渡等待位于卸载之后。
-- 加载段按列表正序逐个用 `Application.CanStreamedLevelBeLoaded` 校验，失败只 `LogError` 并 `continue`，整组不中断；`sceneType == Menu` 时调 `SetObjects(false)`，`Location` 时调 `SetObjects(true)`。等待异步加载完成后按 `sceneName` 取得场景，确认有效且已加载再加入 `currentScenes`。
+- `OnLoadRequestEvent` 完成输入与时间控制、触发过渡动画后，启动总协程 `ChangeScenesRoutine`。总协程先等待 `UnloadCurrentScenes(targetFade)` 整段结束，再等待 `LoadScenesRoutine(...)`，卸载与加载的先后关系由这两个等待点统一管理。
+- 卸载段按倒序遍历 `currentScenes`，逐一等待 `UnloadSceneAsync`，保留注册的常驻场景。遍历结束后只在本次请求带过渡时用 `WaitForSecondsRealtime` 补足 `fadeDuration`，然后清空当前场景组记录；首次加载不带过渡，卸载段不等待。
+- 加载段按列表正序逐个用 `Application.CanStreamedLevelBeLoaded` 校验，失败只 `LogError` 并 `continue`，整组不中断。等待异步加载完成后按 `sceneName` 取得场景，确认有效且已加载再加入 `currentScenes`。
 - `firstLoaded` 取组内第一个成功加载的场景，作为完成事件的参数；对应的场景实例保存到 `loadedScene`，供 `GetCurrentScene()` 回读。`currentScenes[0]` 是 `GetCurrentGameScene()` 的返回值。
 - `sceneLoadedEvent` 广播前已更新场景组与主场景引用，订阅方通过查询接口读取当前场景。
 
@@ -88,7 +88,7 @@
 
 ### 2.6 加载完成后的启动内容
 
-`SceneChanger.Start()` 自调用 `RequestSceneLoad(firstSceneToLoad, Vector3.zero, false)`，调用点放在 Start 是为了让同批 `Awake` 与 `OnEnable` 的订阅方就绪。常驻场景里的 `SceneChanger` 配置 `firstSceneToLoad = [MenuScene]`，它的 `player` 与 `objectsToUnableWhileMenuOrReset` 都指向玩家根节点。
+`SceneChanger.Start()` 自调用 `RequestSceneLoad(firstSceneToLoad, Vector3.zero, false)`，调用点放在 Start 是为了让同批 `Awake` 与 `OnEnable` 的订阅方就绪。常驻场景里的 `SceneChanger` 配置 `firstSceneToLoad = [MenuScene]`，它的 `player` 指向玩家根节点。
 
 常驻层的 `GlobalManagers/AudioPlayerManager` 在 `Start` 预热音效池并启动 BGM，订阅场景完成事件播放加载音效。音频请求、配置与对象池契约见 [音频系统 Guide](../Assets/Audio_Guide.md)。
 
