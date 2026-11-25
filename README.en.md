@@ -6,7 +6,9 @@
 
 A 2D top-down ARPG prototype built with Unity and C#, featuring melee and ranged combat, character progression, NPC dialogue, quests, inventory, shops and a skill tree.
 
-Demo: [ARPG Demo Showcase](https://www.bilibili.com/video/BV1sCGH6iErJ/)
+Play in browser: [WebGL demo](https://www.yonagi.world/games/arpg/)
+
+Demo: [ARPG Demo Showcase](https://www.bilibili.com/video/BV1sCGH6iErJ/), published 2026-05-25 and now outdated.
 
 ## Project Features
 

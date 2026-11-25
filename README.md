@@ -6,7 +6,9 @@
 
 基于 Unity 与 C# 开发的 2D 俯视角 ARPG 原型，包含近战与远程战斗、角色成长、NPC 对话、任务、背包、商店和技能树。
 
-项目演示：[ARPG Demo 项目展示](https://www.bilibili.com/video/BV1sCGH6iErJ/)
+在线试玩：[WebGL 版试玩](https://www.yonagi.world/games/arpg/)
+
+项目演示：[ARPG Demo 项目展示](https://www.bilibili.com/video/BV1sCGH6iErJ/)，发布于 2026-05-25，内容较旧。
 
 ## 项目内容
 
