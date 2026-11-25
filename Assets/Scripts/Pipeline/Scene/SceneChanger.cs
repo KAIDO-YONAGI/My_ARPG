@@ -36,7 +36,6 @@ namespace Pipeline.Scene
 
         [SerializeField] private SceneLoadedEventSO sceneLoadedEvent;
         [SerializeField] private Animator[] transitionImagesDuringFade;
-        [SerializeField] private Object[] objectsToUnableWhileMenuOrReset;
 
         /// <summary>当前已加载的内容场景组（不含常驻场景）</summary>
         private readonly List<GameSceneSO> currentScenes = new();
@@ -184,7 +183,7 @@ namespace Pipeline.Scene
             Vector3 targetPosition,
             bool targetFade)
         {
-            yield return UnloadCurrentScenes();
+            yield return UnloadCurrentScenes(targetFade);
             yield return LoadScenesRoutine(
                 targetScenes, targetPosition, targetFade);
         }
@@ -203,9 +202,9 @@ namespace Pipeline.Scene
 
         /// <summary>
         /// 卸载当前内容场景组，保留注册的常驻场景。
-        /// 逐个等待异步卸载完成，随后执行真实时间等待并清空当前场景组记录。
+        /// 逐个等待异步卸载完成，随后按需补足过渡时长并清空当前场景组记录。
         /// </summary>
-        private IEnumerator UnloadCurrentScenes()
+        private IEnumerator UnloadCurrentScenes(bool targetFade)
         {
             float time = Time.realtimeSinceStartup;
             for (int i = currentScenes.Count - 1; i >= 0; i--)
@@ -230,7 +229,9 @@ namespace Pipeline.Scene
 
             float subTime = Time.realtimeSinceStartup - time;
 
-            yield return new WaitForSecondsRealtime(fadeDuration - subTime > 0 ? fadeDuration - subTime : 0);
+            // 无过渡的请求（首次加载）不需要把卸载段补足到过渡时长。
+            if (targetFade)
+                yield return new WaitForSecondsRealtime(fadeDuration - subTime > 0 ? fadeDuration - subTime : 0);
             currentScenes.Clear();
         }
 
@@ -262,11 +263,6 @@ namespace Pipeline.Scene
                     continue;
                 }
 
-                if (scene.sceneType == SceneType.Menu)
-                    SetObjects(false);
-                else if (scene.sceneType == SceneType.Location)
-                    SetObjects(true);
-
                 AsyncOperation loadOperation = SceneManager.LoadSceneAsync(scene.sceneName, LoadSceneMode.Additive);
                 while (loadOperation != null && !loadOperation.isDone)
                     yield return null;
@@ -294,16 +290,6 @@ namespace Pipeline.Scene
             OnLoadCompleted(firstLoaded, targetFade);
         }
 
-        private void SetObjects(bool state)
-        {
-            foreach (Object obj in objectsToUnableWhileMenuOrReset)
-            {
-                if (obj is GameObject go)
-                {
-                    go.SetActive(state);
-                }
-            }
-        }
 
         /// <summary>
         /// 场景组加载完成后播放淡出动画、广播通知，并恢复玩家输入与时间。
