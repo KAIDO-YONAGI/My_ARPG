@@ -11,7 +11,7 @@
 
 - [1. 触发线索](#1-触发线索)
 - [2. 当前实现](#2-当前实现)
-  - [2.1 清单：14 个通道类，30 个通道资产](#21-清单14-个通道类30-个通道资产)
+  - [2.1 清单：15 个通道类，31 个通道资产](#21-清单15-个通道类31-个通道资产)
   - [2.2 类型契约](#22-类型契约)
   - [2.3 事件资产的组织方式](#23-事件资产的组织方式)
   - [2.4 订阅与发布惯例](#24-订阅与发布惯例)
@@ -44,9 +44,9 @@
 
 ## 2. 当前实现
 
-### 2.1 清单：14 个通道类，30 个通道资产
+### 2.1 清单：15 个通道类，31 个通道资产
 
-14 个通道类集中在 Pipeline 层的 SO 事件目录：
+15 个通道类集中在 Pipeline 层的 SO 事件目录：
 
 | # | 类 | 对外事件 | 发布方法 | 资产数 |
 |---|---|---|---|---|
@@ -64,13 +64,14 @@
 | 12 | `EnemyDefeatedEventSO` | `Action<int,Transform> EnemyDefeated` | `OnEnemyDefeated(...)` | 1 |
 | 13 | `CanvasOpenedEventSO` | `Action<CanvasType> CanvasOpened` | `RaiseCanvasOpened(...)` | 1 |
 | 14 | `FeedbackEventSO` | `Action<AudioRequest> AudioRequested` | `RequestAudio(...)` | 1 |
-| | **合计** | | | **30** |
+| 15 | `PlayerSpawnEventSO` | `Action<Vector3> PlayerSpawnEvent` | `RaisePlayerSpawnEvent(...)` | 1 |
+| | **合计** | | | **31** |
 
-14 个类里有 3 个是多实例：`ToggleCanvasEventSO` 占 10 个资产、`VoidEventSO` 占 6 个、`InventorySlotsStatsSO` 占 3 个，其余 11 个类各 1 个。
+15 个类里有 3 个是多实例：`ToggleCanvasEventSO` 占 10 个资产、`VoidEventSO` 占 6 个、`InventorySlotsStatsSO` 占 3 个，其余 12 个类各 1 个。
 
 ### 2.2 类型契约
 
-**14 个类每一个都直接继承 `ScriptableObject`，没有公共基类、没有公共接口**，`VoidEventSO`、`SceneLoadedEventSO`、`ShopKeeperEventSO`、`PlayerDamagedEventSO` 都写作 `: ScriptableObject`；`GuidSO` 是另一条无关的继承线，事件通道不使用它。
+**15 个类每一个都直接继承 `ScriptableObject`，没有公共基类、没有公共接口**，`VoidEventSO`、`SceneLoadedEventSO`、`ShopKeeperEventSO`、`PlayerDamagedEventSO` 都写作 `: ScriptableObject`；`GuidSO` 是另一条无关的继承线，事件通道不使用它。
 
 - 事件字段一律是 `public event Action<...>`，未标注 `[SerializeField]`，因此委托链不序列化，资产文件里只有 `m_Script` 与类内配置字段，看不到任何订阅者。
 - 泛型参数引用 `ItemSO`、`QuestSO`、`GameSceneSO`、`Loot`、`ShopKeeper`、`Contracts` 的枚举，以及 `Contracts.Audio.AudioRequest`；通道类不引用任何 Manager、Controller 或 View。
@@ -79,7 +80,7 @@
 
 ### 2.3 事件资产的组织方式
 
-- 单一用途的通道直接放 Events 目录根：`DataSavedEvent`、`EnemyDefeatedEvent`、`LoadQuestEvent`、`LootEvent`、`PlayerDamagedEvent`、`QuestOptionsEvent`、`SceneLoadEvent`、`SceneLoadedEvent`、`ShopKeeperEvent`，各 1 个，共 9 个。
+- 单一用途的通道直接放 Events 目录根：`DataSavedEvent`、`EnemyDefeatedEvent`、`LoadQuestEvent`、`LootEvent`、`PlayerDamagedEvent`、`PlayerSpawnEvent`、`QuestOptionsEvent`、`SceneLoadEvent`、`SceneLoadedEvent`、`ShopKeeperEvent`，各 1 个，共 10 个。
 - 一个类有多个实例时按类归子目录：`ToggleCanvasEvents` 下 10 个 `Toggle<后缀>Event`，`VoidEvents` 下 6 个语义命名资产，`InventorySlotsStatsEvents` 下 3 个。
 - 命名不跟随类名：`ToggleESCEvent`、`RetryRequestEvent`、`DataSavedEvent`；其中 `DataSavedEvent` 的资产名是 `DataSaved`，类与方法是 `DataSave` 与 `RaiseDataSaveEvent`。
 - `VoidEventSO` 资产的语义全靠命名，源码注释把它定为硬规则：资产名必须含语义前缀，禁止再创建无语义的资产名。
@@ -102,6 +103,7 @@ private void OnDisable() { sceneLoadEventSO.LoadRequestEvent -= OnAutoSave; ... 
 |---|---|
 | `SceneLoadEvent` | `SceneChanger` |
 | `SceneLoadedEvent` | `SceneChanger` |
+| `PlayerSpawnEvent` | `SceneChanger` 发布，`PlayerLocator` 订阅 |
 | `FeedbackEventSO` | `AudioTrigger` 或业务调用方发布，`AudioPlayerManager` 订阅；调用方式见 `Audio_Guide.md` |
 | ToggleCanvas 10 个 | `UIManager`，方法为 `RaiseToggleCanvasEvent`、`RaiseFocusEvent`，切场景时复位全部关闭 |
 | `DataSavedEvent` | `SaveDataManager` |
@@ -117,7 +119,7 @@ private void OnDisable() { sceneLoadEventSO.LoadRequestEvent -= OnAutoSave; ... 
 
 ### 2.5 ToggleCanvasEventSO 的内部契约
 
-`ToggleCanvasEventSO` 是 14 个类里唯一带配置字段的，字段是 `public CanvasType canvasType`。它同时持有两条事件：`toggleCanvasEvent` 负责显隐，`focusEvent` 只调排序优先级，源码注释说明二者分离，用独立事件传达置顶与降级。
+`ToggleCanvasEventSO` 是 15 个类里唯一带配置字段的，字段是 `public CanvasType canvasType`。它同时持有两条事件：`toggleCanvasEvent` 负责显隐，`focusEvent` 只调排序优先级，源码注释说明二者分离，用独立事件传达置顶与降级。
 
 消费侧靠枚举匹配配对：
 

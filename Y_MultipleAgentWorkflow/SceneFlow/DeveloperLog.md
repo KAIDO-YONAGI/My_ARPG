@@ -7,6 +7,21 @@
 Record completed task evidence, affected files/resources, validation, conclusions, and
 maintenance count changes here.
 
+## 2026-12-01 玩家出生位置改由事件下发
+
+- `SceneChanger` 删除 `player` 字段与 `SetPlayerPostion`，加载完成时经新增 `PlayerSpawnEventSO` 广播出生位置；`OnSingletonInitialized` 随玩家落位逻辑一起删除，`initialPosition` 保留为广播位置的零值兜底。依据：`Assets/Scripts/Pipeline/Scene/SceneChanger.cs`。
+- `PlayerLocator` 从纯坐标查询改为订阅出生位置广播并写入玩家根节点，承担原 `SceneChanger` 的落位逻辑。依据：`Assets/Scripts/Gameplay/Player/PlayerLocator.cs`。
+- 资产与场景接线：新增 `Assets/GameSO/Events/PlayerSpawnEvent.asset` 与 `Pipeline.SO.Events.PlayerSpawnEventSO`，常驻场景的 `SceneChanger` 与 `PlayerLocator` 均引用该资产，`SceneChanger` 的 `player` 引用移除。
+- 文档：`SceneFlow_Guide.md` §2.6、`Composition_Guide.md` §2.2/§2.3.1、`Layering_Guide.md` §2.3、`Assets_Guide.md` §2.1、`EventChannels_Guide.md` §2.1–§2.4 按当前实现更新。SceneFlow 维护计数 0/5 → 1/5。
+- 验证：Roslyn `csc` 编译 `SceneChanger.cs`、`PlayerLocator.cs`、`PlayerSpawnEventSO.cs` 三个文件 0 error。
+
+## 2026-12-01 场景切换流程收敛
+
+- `SceneChanger` 移除加载进行中标记 `isLoading` 与必填引用断言：`OnLoadRequestEvent` 不再拒绝加载窗口内的请求，`OnSingletonInitialized` 只设置玩家初始位置，空场景组直接返回。依据：`Assets/Scripts/Pipeline/Scene/SceneChanger.cs`。
+- 带过渡的请求在请求段播放淡入，`UnloadCurrentScenes` 先等待 `fadeDuration` 再逐个异步卸载，卸载与加载都在黑屏内完成；删除按卸载耗时补足过渡时长的实现。依据：`OnLoadRequestEvent`、`UnloadCurrentScenes`。
+- 删除加载前的 `Application.CanStreamedLevelBeLoaded` 预检与加载后的有效性判定：加载段直接调 `SceneManager.LoadSceneAsync`，等待完成后按 `sceneName` 登记场景组。依据：`LoadScenesRoutine`。
+- 文档：`SceneFlow_Guide.md` §1、§2.1、§2.3、§3.2 与 `SceneFlow/Router.md` 的能力边界按当前实现更新；`Composition_Guide.md` §2.3.3 去掉 `SceneChanger.isLoading` 条目并与 `Architecture/Router.md`、`Composition/Router.md` 的线索表同步；`Build/ProjectConfig_Guide.md` §3.2 的预检描述改为直接加载。维护计数 4/5 → 5/5，达到阈值后复核 `SceneFlow_Guide.md` 与实现一致，重置为 0/5。
+
 ## 2026-11-25 首次加载不再空等过渡时长
 
 `SceneChanger.UnloadCurrentScenes` 增加 `targetFade` 参数：卸载段结束后只在本次请求带过渡时用 `WaitForSecondsRealtime` 补足 `fadeDuration`，无过渡的请求直接进入 `LoadScenesRoutine`。首次加载由 `SceneChanger.Start` 以 `isToFade = false` 发起，菜单场景加载前不再空等约 1 秒。证据：`SceneChanger` 的 `ChangeScenesRoutine`、`UnloadCurrentScenes`，常驻场景 `SceneChanger` 的 `fadeDuration` 取值；编辑器重编译后从 `Library/ScriptAssemblies/Assembly-CSharp.dll` 反射得到 `UnloadCurrentScenes(Boolean targetFade)`。同步按当前工作区更新 `SceneFlow_Guide.md`：§2.3 改写卸载等待条件与加载段描述，§2.6 删去代码中已不存在的 `objectsToUnableWhileMenuOrReset`。维护计数 3/5 → 4/5。

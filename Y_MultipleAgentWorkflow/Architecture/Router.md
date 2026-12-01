@@ -17,7 +17,7 @@
 | `命名空间` `namespace` `MyEnums` `MVCS` `只读接口` | `Layering\Layering_Guide.md` |
 | `单例` `YSingleton` `单例预算` `Instance 为 null` | `Composition\Composition_Guide.md` |
 | `初始化顺序` `OnSingletonInitialized` `可重试订阅` | `Composition\Composition_Guide.md` |
-| `isLoading` `IsLoadingSaveRequest` `DefaultExecutionOrder` | `Composition\Composition_Guide.md` |
+| `IsLoadingSaveRequest` `DefaultExecutionOrder` | `Composition\Composition_Guide.md` |
 | `SaveRegistry` `Domain Reload` `局间复位` | `Composition\Composition_Guide.md` |
 | `ICanvasManager` `焦点栈` `sortingOrder` `画布契约` | `Composition\Composition_Guide.md` |
 | `界面缓存` `预制体注册` `UIViewInstanceCache` `LRU` | `Composition\Composition_Guide.md` §2.7 |

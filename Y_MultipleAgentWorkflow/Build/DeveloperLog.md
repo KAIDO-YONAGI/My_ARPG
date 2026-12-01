@@ -7,6 +7,13 @@
 Record completed task evidence, affected files/resources, validation, conclusions, and
 maintenance count changes here.
 
+## 2026-11-29 unity-mcp 改为项目内嵌包
+
+- 写入的文件：`Packages/manifest.json` 删除 `com.coplaydev.unity-mcp` 的 `file:` 依赖行，当前依赖 46 条；`Packages/packages-lock.json` 删除对应锁定条目，当前锁定 65 条；`Packages/com.coplaydev.unity-mcp/` 为内嵌包，来自 `D:\Unity\Materials\com.coplaydev.unity-mcp-10.0.0`，699 个文件、3.32 MB；`ProjectConfig_Guide.md` §2.2 改记内嵌形态并删除失效的仓库外依赖约束，§3 编号顺延；`Router.md` 维护计数 `4/5 → 5/5`，复核本域 Guide 后归零 `0/5`。
+- 依据的证据：内嵌目录与源目录各 699 个文件、3.32 MB，逐个文件 MD5 相同；两份清单经 `ConvertFrom-Json` 解析通过；`BackpackSystem_ForTest` 的同名内嵌包在 git 跟踪 691 个文件，包清单无该条目，锁定清单 `source` 为 `embedded`。
+- 复核：`AndroidBuild_Guide.md` 与依赖形态无冲突，未改。编辑器未在本任务内启动；工程当前存在 `Library/CorruptedLibraryDetection`，重新打开时先重建 Library 再核验包解析。
+- 外置目录 `D:\Unity\Materials\com.coplaydev.unity-mcp-10.0.0` 保留在磁盘，本工程不再引用。
+
 ## 2026-11-07 版本读取与技能命令回归验证
 
 - 项目 EditMode 测试为 7 个文件、79 项：数值 24、焦点栈 15、寻路 6、对象池 5、掉落池 1、UI 回归 20、版本读取 8。按当前工作区清单维护测试基线。

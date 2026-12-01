@@ -2,8 +2,8 @@
 
 文档 ID：`BUS-SCENEFLOW`
 状态：`Active`
-维护计数：`4/5`
-最后更新：`2026-11-25`
+维护计数：`1/5`
+最后更新：`2026-12-01`
 
 ## 维护规则
 
@@ -19,9 +19,8 @@
 | `常驻场景` / `PersistentSceneRegistry` | `SceneFlow_Guide.md §2.4` |
 | 初始场景 / `InitialLoad` / `persistentScenes` | `SceneFlow_Guide.md §2.5` |
 | 常驻音频 / `AudioPlayerManager` / 加载音效 | `SceneFlow_Guide.md §2.6`、`../Assets/Audio_Guide.md` |
-| 构建场景列表 / `EditorBuildSettings` / 场景未入构建 | `SceneFlow_Guide.md §2.3`、`SceneFlow_Guide.md §2.9` |
+| 构建场景列表 / `EditorBuildSettings` / 场景未入构建 | `SceneFlow_Guide.md §2.9`、`SceneFlow_Guide.md §3.2` |
 | `Addressables` / `AssetReference` | `SceneFlow_Guide.md §2.9` |
-| 加载并发 / 请求被忽略 / `isLoading` | `SceneFlow_Guide.md §2.1` |
 | 重试 / `RetryButton` / 整组重载 | `SceneFlow_Guide.md §2.8` |
 
 ## 下级导航
@@ -50,5 +49,6 @@
 - 场景切换唯一入口是 `SceneChanger.RequestSceneLoad`，先广播后执行；新增切场触发点必须经该入口。
 - 场景组以首个场景作为 `currentScene` 与存档键来源；`GameSceneSO.SaveKey` 是存档场景标识的唯一合法取值。
 - `PersistentSceneRegistry` 由 `InitialLoad` 注册常驻场景，`SceneChanger` 卸载时跳过。
-- 场景以 `SceneManager.LoadSceneAsync` 的 Additive 模式加载，加载前必须经 `Application.CanStreamedLevelBeLoaded` 校验，因此场景必须进工程构建场景列表。
+- 出生位置经 `PlayerSpawnEventSO` 广播，由常驻场景玩家根节点上的 `PlayerLocator` 应用；`SceneChanger` 不持有玩家对象。
+- 场景以 `SceneManager.LoadSceneAsync` 的 Additive 模式加载，加载前不做预检，因此场景必须进工程构建场景列表。
 - Addressables 运行时 API 零引用，产品脚本里只有两处提及该名称的注释；新增场景不需要 Addressables。

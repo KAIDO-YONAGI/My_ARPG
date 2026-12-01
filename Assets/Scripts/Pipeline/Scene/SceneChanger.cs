@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using Contracts.Base;
-using Contracts.Enums;
 using Gameplay.Player;
 using Pipeline.SO;
 using Pipeline.SO.Events;
@@ -22,20 +21,21 @@ namespace Pipeline.Scene
         /// <summary>玩家初始位置</summary>
         [SerializeField] private Vector3 initialPosition = Vector3.zero;
 
-        [SerializeField] private float fadeDuration = 1f;
-
         [Tooltip("启动时自动加载的初始场景组。按列表顺序以 Additive 模式加载，通常配置为菜单场景组。")] [SerializeField]
         private List<GameSceneSO> firstSceneToLoad = new();
 
-        [SerializeField] private GameObject player;
-        [SerializeField] private CanvasGroup fadeCanva;
+        [Header("过渡设置")] [SerializeField, Min(1f)] private float fadeDuration = 1f;
 
         /// <summary>过渡动画播放器数组</summary>
-        ///
-        [Header("Events")] [SerializeField] private SceneLoadEventSO loadEventSO;
+        [SerializeField] private CanvasGroup fadeCanva;
+
+        [SerializeField] private Animator[] transitionImagesDuringFade;
+
+        [Header("事件")] [SerializeField] private SceneLoadEventSO loadEventSO;
 
         [SerializeField] private SceneLoadedEventSO sceneLoadedEvent;
-        [SerializeField] private Animator[] transitionImagesDuringFade;
+
+        [SerializeField] private PlayerSpawnEventSO playerSpawnEvent;
 
         /// <summary>当前已加载的内容场景组（不含常驻场景）</summary>
         private readonly List<GameSceneSO> currentScenes = new();
@@ -44,9 +44,6 @@ namespace Pipeline.Scene
         private UnityEngine.SceneManagement.Scene loadedScene;
 
         private bool isInitialScene = true;
-
-        /// <summary>切换执行期间保持置位，覆盖过渡、卸载、加载和完成处理，防止重复启动切换流程。</summary>
-        private bool isLoading;
 
         /// <summary>
         /// 获取当前活动场景
@@ -75,15 +72,6 @@ namespace Pipeline.Scene
         }
 
         /// <summary>
-        /// 唤醒时初始化单例并设置玩家初始位置
-        /// </summary>
-        protected override void OnSingletonInitialized()
-        {
-            Debug.Assert(sceneLoadedEvent != null, nameof(sceneLoadedEvent), this);
-            SetPlayerPostion(initialPosition);
-        }
-
-        /// <summary>
         /// 场景切换的唯一入口：先广播，后执行。
         /// Raise 同步调用所有订阅方的处理器并等它们全部返回，订阅方在切换开始前完成收尾；
         /// 随后才执行本类的切换流程，两步的先后就是本方法内语句的先后。
@@ -107,32 +95,24 @@ namespace Pipeline.Scene
         /// <summary>
         /// 播放过渡动画
         /// </summary>
-        /// <param name="name">动画状态名称（FadeIn/FadeOut）</param>
-        private void PlayLoadingAnimation(string name)
+        /// <param name="animName">动画状态名称（FadeIn/FadeOut）</param>
+        private void PlayLoadingAnimation(string animName)
         {
             fadeCanva.alpha = 1;
+            if (transitionImagesDuringFade == null)
+            {
+                return;
+            }
+
             foreach (Animator transitionImage in transitionImagesDuringFade)
             {
-                if (transitionImage != null)
-                {
-                    transitionImage.Play(name);
-                }
+                transitionImage.Play(animName);
             }
         }
 
         /// <summary>
-        /// 设置玩家位置
-        /// </summary>
-        /// <param name="newPosition">新位置坐标</param>
-        private void SetPlayerPostion(Vector3 newPosition)
-        {
-            if (player == null) return;
-            player.transform.position = newPosition;
-        }
-
-        /// <summary>
         /// 加载请求的执行段，由 RequestSceneLoad 在广播完成后调用。
-        /// 检查请求后锁定切换状态、暂停操作，并启动切场总协程。
+        /// 暂停输入与游戏时间，播放淡入过渡，并启动切场总协程。
         /// </summary>
         /// <param name="scenes">目标场景组</param>
         /// <param name="newPosition">玩家新位置</param>
@@ -140,23 +120,7 @@ namespace Pipeline.Scene
         private void OnLoadRequestEvent(List<GameSceneSO> scenes, Vector3 newPosition, bool isToFade)
         {
             if (scenes == null || scenes.Count == 0)
-            {
-#if UNITY_EDITOR
-                Debug.LogWarning("[SceneChanger] 收到空场景组加载请求，已忽略。");
-#endif
                 return;
-            }
-
-            // 加载窗口内拒绝新请求，避免同一时间启动多条卸载/加载协程。
-            if (isLoading)
-            {
-#if UNITY_EDITOR
-                Debug.LogWarning($"[SceneChanger] 加载进行中，忽略新的加载请求: {scenes[0].name}");
-#endif
-                return;
-            }
-
-            isLoading = true;
 
             ForbidInput();
             TimeManager.Instance.PauseGame();
@@ -168,11 +132,11 @@ namespace Pipeline.Scene
                 PlayLoadingAnimation("FadeIn");
             }
 
-            StartCoroutine(ChangeScenesRoutine(scenes, targetPosition, isToFade));
+            StartCoroutine(ChangeScenesRoutine(scenes, targetPosition, isToFade)); //启动切场总协程
         }
 
         /// <summary>
-        /// 切场总流程：等待旧场景退出，再加载目标场景组。
+        /// 切场总流程：先卸载当前内容场景组，再加载目标场景组。
         /// 每次 yield return 都等待整个子协程结束，包含子协程内部的跨帧等待。
         /// </summary>
         /// <param name="targetScenes">目标场景组</param>
@@ -202,11 +166,15 @@ namespace Pipeline.Scene
 
         /// <summary>
         /// 卸载当前内容场景组，保留注册的常驻场景。
-        /// 逐个等待异步卸载完成，随后按需补足过渡时长并清空当前场景组记录。
+        /// 先等淡入过渡播完，再逐个等待异步卸载完成，卸载在黑屏内进行。
         /// </summary>
+        /// <param name="targetFade">本次切换是否播放过渡动画</param>
         private IEnumerator UnloadCurrentScenes(bool targetFade)
         {
-            float time = Time.realtimeSinceStartup;
+            // 淡入由请求段在启动本协程前播放，这里等它播完再碰场景，卸载与加载都在黑屏内完成。
+            if (targetFade && !isInitialScene)
+                yield return new WaitForSecondsRealtime(fadeDuration);
+
             for (int i = currentScenes.Count - 1; i >= 0; i--)
             {
                 GameSceneSO scene = currentScenes[i];
@@ -227,17 +195,14 @@ namespace Pipeline.Scene
                     yield return SceneManager.UnloadSceneAsync(loaded);
             }
 
-            float subTime = Time.realtimeSinceStartup - time;
-
-            // 无过渡的请求（首次加载）不需要把卸载段补足到过渡时长。
-            if (targetFade)
-                yield return new WaitForSecondsRealtime(fadeDuration - subTime > 0 ? fadeDuration - subTime : 0);
             currentScenes.Clear();
         }
 
         /// <summary>
-        /// 由切场总流程在卸载协程结束后调用，按列表顺序以 Additive 模式加载场景组。
-        /// 每个场景加载完成后登记引用，整组处理结束后设置玩家位置并进入完成阶段。
+        /// 由切场总流程在卸载协程结束后调用，按列表顺序以 Additive 模式加载场景组，
+        /// 全部完成后调用 OnLoadCompleted。
+        /// 禁止裸调用：必须经 RequestSceneLoad 入口先广播订阅方再执行，
+        /// 否则订阅者收不到切换通知。
         /// </summary>
         /// <param name="targetScenes">按加载顺序排列的目标场景组</param>
         /// <param name="targetPosition">场景组加载后的玩家位置</param>
@@ -253,30 +218,12 @@ namespace Pipeline.Scene
                 if (scene == null || string.IsNullOrEmpty(scene.sceneName))
                     continue;
 
-                if (!Application.CanStreamedLevelBeLoaded(scene.sceneName))
-                {
-#if UNITY_EDITOR
-                    Debug.LogError(
-                        $"[SceneChanger] 场景“{scene.sceneName}”（{scene.name}）不在构建设置中，" +
-                        "已跳过；请先在“文件 > 构建设置”中添加。");
-#endif
-                    continue;
-                }
-
                 AsyncOperation loadOperation = SceneManager.LoadSceneAsync(scene.sceneName, LoadSceneMode.Additive);
                 while (loadOperation != null && !loadOperation.isDone)
                     yield return null;
 
                 // 场景组按顺序加载，等待完成后按配置名称取得场景。
                 UnityEngine.SceneManagement.Scene loaded = SceneManager.GetSceneByName(scene.sceneName);
-                if (!loaded.IsValid() || !loaded.isLoaded)
-                {
-#if UNITY_EDITOR
-                    Debug.LogError($"[SceneChanger] 场景“{scene.sceneName}”未能完成加载。");
-#endif
-                    continue;
-                }
-
                 if (firstLoaded == null)
                 {
                     firstLoaded = scene;
@@ -286,17 +233,17 @@ namespace Pipeline.Scene
                 currentScenes.Add(scene);
             }
 
-            SetPlayerPostion(targetPosition);
-            OnLoadCompleted(firstLoaded, targetFade);
+            OnLoadCompleted(firstLoaded, targetFade, targetPosition);
         }
 
-
         /// <summary>
-        /// 场景组加载完成后播放淡出动画、广播通知，并恢复玩家输入与时间。
+        /// 场景组加载完成后播放淡出动画、广播场景完成与出生位置，并恢复玩家输入与时间。
+        /// 出生位置经事件广播，由玩家侧的 PlayerLocator 应用。
         /// </summary>
         /// <param name="loadedTarget">本次加载的场景组首个场景</param>
         /// <param name="targetFade">本次加载是否需要播放淡出动画</param>
-        private void OnLoadCompleted(GameSceneSO loadedTarget, bool targetFade)
+        /// <param name="targetPosition">加载后的玩家出生位置</param>
+        private void OnLoadCompleted(GameSceneSO loadedTarget, bool targetFade, Vector3 targetPosition)
         {
             // 广播前已更新场景组与主场景引用，订阅方可直接回读当前场景。
             if (targetFade && !isInitialScene)
@@ -308,19 +255,17 @@ namespace Pipeline.Scene
             sceneLoadedEvent.RaiseSceneLoadedEvent(loadedTarget);
             AllowInput();
             TimeManager.Instance.ForceResumeGame();
-            isLoading = false; // 全部完成后才解锁，允许下一次加载请求
+            playerSpawnEvent.RaisePlayerSpawnEvent(targetPosition != Vector3.zero ? targetPosition : initialPosition);
         }
 
         private void ForbidInput()
         {
-            if (player == null) return;
             PlayerMovement movement = PlayerMovement.Main;
             if (movement != null) movement.enabled = false;
         }
 
         private void AllowInput()
         {
-            if (player == null) return;
             PlayerMovement movement = PlayerMovement.Main;
             if (movement != null) movement.enabled = true;
         }

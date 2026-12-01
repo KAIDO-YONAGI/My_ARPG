@@ -2,7 +2,6 @@ using Pipeline.SO;
 using Pipeline.UI.RedDot;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Gameplay.Quest
 {

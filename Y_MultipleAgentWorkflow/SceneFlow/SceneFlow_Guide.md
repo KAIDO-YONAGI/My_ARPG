@@ -50,9 +50,9 @@
 | 初始场景 / `InitialLoad` / `persistentScenes` | §2.5 启动声明 |
 | `存档键` / `sceneIDAndPlayerPos` / `SceneDataForSave` | §2.7 存档键来源 |
 | `Teleport` / `传送` / `重试` / `RetryButton` | §2.8 切场触发点与重试 |
-| 构建场景列表 / `EditorBuildSettings` / `CanStreamedLevelBeLoaded` | §2.3 组语义与加载顺序、§2.5 启动声明、§2.9 构建场景列表 |
+| 构建场景列表 / `EditorBuildSettings` / 场景未入构建 | §2.5 启动声明、§2.9 构建场景列表 |
 | `Addressables` / `AssetReference` | §2.9 Addressables 现状 |
-| `isLoading` / 加载窗口 / 并发请求 | §2.1 加载窗口守卫 |
+| 切场流程 / 卸载与加载两段 / 淡入等待 | §2.1 唯一入口、§2.3 组语义与加载顺序 |
 
 ## 2. 当前实现
 
@@ -60,7 +60,7 @@
 
 `SceneChanger.RequestSceneLoad(List<GameSceneSO>, Vector3, bool)` 是场景切换的唯一对外入口，方法体只有两条语句：先 `loadEventSO.RaiseLoadRequestEvent(...)` 同步调用所有订阅方并等其返回，再 `OnLoadRequestEvent(...)` 走本类的切换流程。类注释与 `LoadScenesRoutine` 的注释都把这条顺序写成硬约定。调用方共 4 处，全部走该入口：传送脚本 `Teleport` 内的 `SceneToggler` 传送切场、`ButtonSceneToggler` 的按钮切场、`SaveSystem` 的读档、`PlayerDamageController` 的整组重载；`SceneChanger` 在启动阶段还自调用一次。工程内 `RaiseLoadRequestEvent` 只有 `SceneChanger` 一处调用，`SceneManager.LoadSceneAsync` 只出现在 `SceneChanger` 与启动期的 `InitialLoad` 常驻加载里，没有绕过入口的调用点。
 
-参数语义与执行段守卫：`scenes` 是完整的目标场景组，空组只打 Warning 后返回；`position` 传 `Vector3.zero` 时改用组内首个有效场景 SO 的 `initialPosition` 作出生点；`isToFade` 控制过渡动画，启动那一次传 `false`。执行段的第一道守卫是加载窗口标记 `isLoading`，窗口内的新请求只打 Warning 并被忽略，标记到 `OnLoadCompleted` 复位。广播先于标记置位，因此该窗口拦得住并发的整组请求，广播段自身的同步重入会穿过。`GetCurrentScenes()` 返回 `currentScenes` 的副本，整组重载的调用方拿到的引用不受本类 `Clear()` 影响。
+参数语义与执行段守卫：`scenes` 是完整的目标场景组，空组直接返回；`position` 传 `Vector3.zero` 时改用组内首个有效场景 SO 的 `initialPosition` 作出生点；`isToFade` 控制过渡动画，启动那一次传 `false`。执行段不再维护加载窗口标记，并发请求由调用方保证不重叠。`GetCurrentScenes()` 返回 `currentScenes` 的副本，整组重载的调用方拿到的引用不受本类 `Clear()` 影响。
 
 ### 2.2 GameSceneSO 语义
 
@@ -71,10 +71,10 @@
 ### 2.3 组语义与加载顺序
 
 - `OnLoadRequestEvent` 完成输入与时间控制、触发过渡动画后，启动总协程 `ChangeScenesRoutine`。总协程先等待 `UnloadCurrentScenes(targetFade)` 整段结束，再等待 `LoadScenesRoutine(...)`，卸载与加载的先后关系由这两个等待点统一管理。
-- 卸载段按倒序遍历 `currentScenes`，逐一等待 `UnloadSceneAsync`，保留注册的常驻场景。遍历结束后只在本次请求带过渡时用 `WaitForSecondsRealtime` 补足 `fadeDuration`，然后清空当前场景组记录；首次加载不带过渡，卸载段不等待。
-- 加载段按列表正序逐个用 `Application.CanStreamedLevelBeLoaded` 校验，失败只 `LogError` 并 `continue`，整组不中断。等待异步加载完成后按 `sceneName` 取得场景，确认有效且已加载再加入 `currentScenes`。
+- 卸载段在本次请求带过渡且非首次加载时先等待 `WaitForSecondsRealtime(fadeDuration)`，再按倒序遍历 `currentScenes`，逐一等待 `UnloadSceneAsync`，保留注册的常驻场景，遍历结束后清空当前场景组记录；首次加载不带过渡，卸载段不等待。
+- 加载段按列表正序逐个直接调 `SceneManager.LoadSceneAsync`，不再做构建场景列表预检与加载失败分支。等待异步加载完成后按 `sceneName` 取得场景并加入 `currentScenes`。
 - `firstLoaded` 取组内第一个成功加载的场景，作为完成事件的参数；对应的场景实例保存到 `loadedScene`，供 `GetCurrentScene()` 回读。`currentScenes[0]` 是 `GetCurrentGameScene()` 的返回值。
-- `sceneLoadedEvent` 广播前已更新场景组与主场景引用，订阅方通过查询接口读取当前场景。
+- `sceneLoadedEvent` 广播前已更新场景组与主场景引用，订阅方通过查询接口读取当前场景；随后在同一完成回调内经 `PlayerSpawnEventSO` 广播出生位置。
 
 ### 2.4 常驻场景注册表
 
@@ -88,7 +88,7 @@
 
 ### 2.6 加载完成后的启动内容
 
-`SceneChanger.Start()` 自调用 `RequestSceneLoad(firstSceneToLoad, Vector3.zero, false)`，调用点放在 Start 是为了让同批 `Awake` 与 `OnEnable` 的订阅方就绪。常驻场景里的 `SceneChanger` 配置 `firstSceneToLoad = [MenuScene]`，它的 `player` 指向玩家根节点。
+`SceneChanger.Start()` 自调用 `RequestSceneLoad(firstSceneToLoad, Vector3.zero, false)`，调用点放在 Start 是为了让同批 `Awake` 与 `OnEnable` 的订阅方就绪。常驻场景里的 `SceneChanger` 配置 `firstSceneToLoad = [MenuScene]`；加载完成后经 `PlayerSpawnEventSO` 广播出生位置，玩家根节点上的 `PlayerLocator` 订阅后写入坐标。
 
 常驻层的 `GlobalManagers/AudioPlayerManager` 在 `Start` 预热音效池并启动 BGM，订阅场景完成事件播放加载音效。音频请求、配置与对象池契约见 [音频系统 Guide](../Assets/Audio_Guide.md)。
 
@@ -121,7 +121,7 @@ Addressables 在代码层零引用：对全部产品脚本检索 `Addressables`�
 
 ### 3.2 场景必须进构建场景列表
 
-`Application.CanStreamedLevelBeLoaded` 为假时只报错并跳过该场景，整组其余场景照常加载。
+`SceneChanger` 直接调 `SceneManager.LoadSceneAsync`，不再做 `Application.CanStreamedLevelBeLoaded` 预检；场景不在构建场景列表时该调用直接抛异常，整组加载中断。`InitialLoad` 的常驻层加载仍做预检并跳过缺失场景。
 
 ### 3.3 常驻场景不进任何 `sceneToLoad` 或 `firstSceneToLoad` 组
 

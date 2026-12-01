@@ -40,7 +40,7 @@
 | `初始化顺序`、`Awake 顺序`、`Instance 为 null` | 本文 §2.3 |
 | `OnSingletonInitialized` | 本文 §2.3.1 |
 | `可重试订阅`、`TrySubscribe`、`订阅空引用` | 本文 §2.3.2 |
-| `isLoading`、`IsLoadingSaveRequest`、`标志位/窗口` | 本文 §2.3.3 |
+| `IsLoadingSaveRequest`、`标志位/窗口` | 本文 §2.3.3 |
 | `执行顺序`、`DefaultExecutionOrder`、`10000` | 本文 §2.4 |
 | `SaveRegistry`、`注册表`、`Domain Reload`、`局间复位` | 本文 §2.5 |
 | `ICanvasManager`、`焦点栈`、`sortingOrder`、`UIManager.Instance` | 本文 §2.6 |
@@ -82,7 +82,7 @@
 | `ShopManager` | 商店 |
 | `SaveSystem` | 存档文件读写 |
 | `SaveDataManager` | 存档对象组装与分发 |
-| `PlayerLocator` | 玩家坐标查询 |
+| `PlayerLocator` | 玩家坐标读写与出生位置应用 |
 | `StatsRedDotTracker` | 属性画布的未查看提升跟踪 |
 | `StatsService` | 玩家数值，经 `SaveableService` 继承 |
 
@@ -94,7 +94,7 @@
 
 #### 2.3.1 统一钩子：`OnSingletonInitialized`
 
-实例注册成功后的初始化统一写在 `OnSingletonInitialized` 钩子里，各类沿用基类 `Awake`。`StatsService` 建模型并调 `base` 注册，`SceneChanger` 设初始位置，`UIManager` 枚举建 `inputState` 并接线焦点栈回调；`InventoryManager`、`QuestManager`、`ShopManager` 与 `DialogManager` 在钩子中校验必需的事件资产引用。该钩子只表示当前实例正在初始化，其他单例的就绪由各调用路径安排。
+实例注册成功后的初始化统一写在 `OnSingletonInitialized` 钩子里，各类沿用基类 `Awake`。`StatsService` 建模型并调 `base` 注册，`UIManager` 枚举建 `inputState` 并接线焦点栈回调；`InventoryManager`、`QuestManager`、`ShopManager` 与 `DialogManager` 在钩子中校验必需的事件资产引用。该钩子只表示当前实例正在初始化，其他单例的就绪由各调用路径安排。
 
 #### 2.3.2 可重试订阅：`SkillTreeManager` 式
 
@@ -102,9 +102,8 @@
 
 同类判空即跳过的兜底还有 `SaveLoadCanvasManager`，其启动期 `OnEnable` 早于 `SaveSystem.Awake`；`ESCButton`、`Loot`、`PathFollower` 同属这一类。
 
-#### 2.3.3 两个窗口标志位
+#### 2.3.3 窗口标志位
 
-- `SceneChanger.isLoading`：请求、淡入、卸载、加载、完成的整个窗口内置 true，`OnLoadRequestEvent` 开头据此拒绝新请求，`OnLoadCompleted` 末尾复位。广播段排在标志位之前，`RequestSceneLoad` 先 `RaiseLoadRequestEvent` 再进执行段。
 - `SaveSystem.IsLoadingSaveRequest`：读档入口设置的短暂窗口标志，包住 `SceneChanger.Instance.RequestSceneLoad(...)` 这一次同步调用，消费方是 `SaveDataManager.OnAutoSave`，语义为读档触发的切换不写自动存档。它覆盖广播段这一次同步调用，异步加载完成阶段在其之外。
 
 #### 2.3.4 重试复活的编排落点

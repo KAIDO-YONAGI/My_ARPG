@@ -15,7 +15,7 @@
 |---|---|
 | `单例`、`YSingleton`、`Instance`、`单例预算` | `Composition_Guide.md` §2.1/§2.2 |
 | `初始化顺序`、`Awake 顺序`、`Instance 为 null`、`OnSingletonInitialized` | `Composition_Guide.md` §2.3 |
-| `可重试订阅`、`订阅空引用`、`isLoading`、`IsLoadingSaveRequest` | `Composition_Guide.md` §2.3.2/§2.3.3 |
+| `可重试订阅`、`订阅空引用`、`IsLoadingSaveRequest` | `Composition_Guide.md` §2.3.2/§2.3.3 |
 | `执行顺序`、`DefaultExecutionOrder`、`CameraPixelSnap` | `Composition_Guide.md` §2.4 |
 | `SaveRegistry`、`注册表`、`Domain Reload`、`局间复位`、`ISaveable` | `Composition_Guide.md` §2.5 |
 | `ICanvasManager`、`焦点栈`、`CanvasFocusStack`、`sortingOrder` | `Composition_Guide.md` §2.6 |

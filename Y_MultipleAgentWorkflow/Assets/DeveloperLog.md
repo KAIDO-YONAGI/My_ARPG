@@ -7,6 +7,10 @@
 Record completed task evidence, affected files/resources, validation, conclusions, and
 maintenance count changes here.
 
+## 2026-12-01 新增玩家出生位置事件资产
+
+`Pipeline.SO.Events.PlayerSpawnEventSO` 与 `Assets/GameSO/Events/PlayerSpawnEvent.asset` 随玩家落位逻辑迁入 `PlayerLocator` 新增，事件通道类 14 → 15、事件资产 30 → 31；`Assets_Guide.md` §2.1 与 `EventChannels_Guide.md` §2.1–§2.4 同步。验证：Roslyn `csc` 编译改动脚本 0 error。Assets 维护计数 `4/5 → 5/5`，达到阈值后复核两个 Guide 与资产目录一致，重置 `0/5`。
+
 ## 2026-11-14 背包初始槽位改由配置资产承担
 
 `InventoryConfigSO` 资产落在 `Assets/GameSO/Configs/InventoryConfig`，承载快捷栏与背包的初始槽位；`Assets_Guide` 的资产总数改为 64、配置类 34，并补该类型一行。同步删除两处已移除测试类型的引用。验证：Roslyn 对 `Assets` 全量编译 0 错误。Assets 维护计数 `3/5 -> 4/5`。

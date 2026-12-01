@@ -47,10 +47,10 @@
 
 ### 2.1 总体分类与统计方法
 
-GameSO 目录下共有 **64 个 ScriptableObject 资产**，分类依据是每个资产 `m_Script` 指向的脚本 GUID：
+GameSO 目录下共有 **65 个 ScriptableObject 资产**，分类依据是每个资产 `m_Script` 指向的脚本 GUID：
 
 - **配置/内容类：34 个**，覆盖 `ItemSO`、`QuestSO`、`DialogSO`、`RefuseDialogSO`、`CharacterSO`、`GameSceneSO`、`SkillSO`、`PlayerStatsSO`、`AudioConfigSO`
-- **运行时事件类：30 个**，覆盖 14 个事件通道类，清单见 `EventChannels_Guide.md`
+- **运行时事件类：31 个**，覆盖 15 个事件通道类，清单见 `EventChannels_Guide.md`
 
 ### 2.2 配置类资产清单（34 个）
 
@@ -129,7 +129,7 @@ StreamingAssets 目录下只有一个有效文件：`GameGuide` 指南文件，1
 
 ### 3.2 GameSO 中配置与运行时事件的边界
 
-- Events 目录下的 30 个资产是**运行时事件通道**，只承载谁在听，不承载业务数据。事件字段是 C# event 委托链，未标注 `[SerializeField]`，因此不落盘，资产里看不到订阅者，Unity 也不序列化它们。
+- Events 目录下的 31 个资产是**运行时事件通道**，只承载谁在听，不承载业务数据。事件字段是 C# event 委托链，未标注 `[SerializeField]`，因此不落盘，资产里看不到订阅者，Unity 也不序列化它们。
 - 其余 33 个是**配置/内容**，随资产落盘并进包。
 - 硬边界：运行时状态由服务层持有，SO 资产只落盘配置。`QuestSO.QuestObjective.currentAmount` 字段无代码读写，运行期进度由 `QuestManager` 的 `questProgress` 字典维护，源码注释已标注。
 

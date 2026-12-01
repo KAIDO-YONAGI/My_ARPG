@@ -2,7 +2,7 @@
 
 文档 ID：`BUILD-PROJECTCONFIG-GUIDE`
 状态：`Active`
-最后更新：`2026-11-16`
+最后更新：`2026-11-29`
 ## 维护规则
 
 本文件对应的实现、约束或规则发生变化时，按已核验事实更新相关章节，证据记录在[开发日志](DeveloperLog.md)。修改小标题时同步文档内目录；计数与维护周期遵循[工作流维护规则](../Workflow/Workflow_Guide.md#维护规则)。
@@ -20,8 +20,7 @@
 - [3. 约定与硬边界](#3-约定与硬边界)
   - [3.1 改播放器设置资产会静默改变构建产物契约](#31-改播放器设置资产会静默改变构建产物契约)
   - [3.2 场景顺序是有语义的，不能重排](#32-场景顺序是有语义的不能重排)
-  - [3.3 不要依赖仓库外依赖能解析](#33-不要依赖仓库外依赖能解析)
-  - [3.4 包清单与锁定清单必须一起改](#34-包清单与锁定清单必须一起改)
+  - [3.3 包清单与锁定清单必须一起改](#33-包清单与锁定清单必须一起改)
 
 先读目录，再按任务读取相关章节，避免整份指南载入上下文。
 
@@ -45,11 +44,11 @@
 
 ### 2.2 包依赖
 
-包清单里的关键非模块依赖如下，版本取清单原值：
+关键非模块依赖及版本如下：包清单里的条目取清单原值，内嵌包取包内 `package.json` 的版本。内嵌包位于 `Packages/` 下，不写进包清单，锁定清单把来源记为 `embedded`。
 
 | 包 | 版本 |
 |---|---|
-| `com.coplaydev.unity-mcp` | 10.0.0，`file:` 依赖指向仓库外的本地目录 |
+| `com.coplaydev.unity-mcp` | 10.0.0，内嵌包，位于 `Packages/com.coplaydev.unity-mcp` |
 | `com.unity.addressables` | 1.22.3 |
 | `com.unity.cinemachine` | 2.10.5 |
 | `com.unity.collab-proxy` | 2.11.3 |
@@ -138,14 +137,8 @@
 
 ### 3.2 场景顺序是有语义的，不能重排
 
-`InitialScene` 必须是索引 0，它是构建入口；`TestScene` 保持末位，不参与正式流程。`SceneChanger` 与 `InitialLoad` 依赖场景在构建场景列表内，并用 `Application.CanStreamedLevelBeLoaded` 预检，缺失场景会被 `LogError` 跳过。
+`InitialScene` 必须是索引 0，它是构建入口；`TestScene` 保持末位，不参与正式流程。`SceneChanger` 直接调 `SceneManager.LoadSceneAsync`，场景必须进构建场景列表；`InitialLoad` 对常驻场景仍用 `Application.CanStreamedLevelBeLoaded` 预检并跳过缺失场景。
 
-### 3.3 不要依赖仓库外依赖能解析
-
-包清单里的 `file:` 依赖指向仓库外且被忽略规则排除的目录。全新克隆上编辑器会报包解析失败。
-
-
-
-### 3.4 包清单与锁定清单必须一起改
+### 3.3 包清单与锁定清单必须一起改
 
 只改包清单会让两者不一致，Unity 会在下次解析时重写锁定清单。
